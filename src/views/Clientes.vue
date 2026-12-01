@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import api from '../services/api'
+import { buscarTodos } from '../services/buscarTodos'
 import { useToast } from '../composables/useToast'
 import { useConfirm } from '../composables/useConfirm'
 
@@ -90,14 +91,13 @@ const veiculosDoCliente = computed(() => {
   return veiculos.value.filter(v => v.cliente === clienteSelecionado.value.id)
 })
 
+// Carrega todas as páginas (a API devolve só 10 por vez)
 async function carregarClientes() {
-  const res = await api.get('/api/clientes/')
-  clientes.value = res.data.results || res.data
+  clientes.value = await buscarTodos('/api/clientes/')
 }
 
 async function carregarVeiculos() {
-  const res = await api.get('/api/veiculos-cadastro/')
-  veiculos.value = res.data.results || res.data
+  veiculos.value = await buscarTodos('/api/veiculos-cadastro/')
 }
 
 async function cadastrarCliente() {

@@ -1,40 +1,50 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onBeforeUnmount } from 'vue'
 import api from '../services/api'
 
 const busca = ref('')
 const historico = ref([])
 const carregando = ref(false)
 const erro = ref('')
-let buscaAtual = 0
+
+let timer = null
+let ultimaRequisicao = 0
+
+function aoDigitar() {
+  clearTimeout(timer)
+  timer = setTimeout(buscarHistorico, 300)
+}
 
 async function buscarHistorico() {
   const termo = busca.value.trim()
-  const requisicao = ++buscaAtual
+  const idRequisicao = ++ultimaRequisicao
+  erro.value = ''
+
   if (!termo) {
     historico.value = []
     carregando.value = false
-    erro.value = ''
     return
   }
+
   carregando.value = true
   try {
     const res = await api.get('/api/lavagens/', {
-      params: { busca: termo }
+      params: { busca: termo, page_size: 100 },
     })
-    if (requisicao === buscaAtual) {
-      historico.value = res.data.results || res.data
-      erro.value = ''
-    }
+    if (idRequisicao !== ultimaRequisicao) return
+    historico.value = res.data.results || res.data
   } catch (e) {
-    if (requisicao === buscaAtual) {
-      historico.value = []
-      erro.value = 'Erro ao buscar veículos.'
-    }
+    if (idRequisicao !== ultimaRequisicao) return
+    erro.value = 'Não foi possível realizar a busca.'
   } finally {
-    if (requisicao === buscaAtual) carregando.value = false
+    if (idRequisicao === ultimaRequisicao) carregando.value = false
   }
 }
+
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  ultimaRequisicao++
+})
 </script>
 
 <template>
@@ -49,12 +59,12 @@ async function buscarHistorico() {
         v-model="busca"
         type="text"
         placeholder="Digite o nome do cliente ou a placa..."
-        @input="buscarHistorico"
+        @input="aoDigitar"
       />
     </div>
 
-    <p v-if="carregando" class="veiculos__status">Buscando...</p>
-    <p v-else-if="erro" class="veiculos__status">{{ erro }}</p>
+    <p v-if="erro" class="veiculos__erro">{{ erro }}</p>
+    <p v-else-if="carregando" class="veiculos__status">Buscando...</p>
 
     <table v-else-if="historico.length" class="veiculos__tabela">
       <thead>
@@ -77,7 +87,7 @@ async function buscarHistorico() {
       </tbody>
     </table>
 
-    <p v-else-if="busca" class="veiculos__status">Nenhum registro encontrado para essa busca.</p>
+    <p v-else-if="busca.trim() && !erro" class="veiculos__status">Nenhum registro encontrado para essa busca.</p>
   </div>
 </template>
 
@@ -113,6 +123,11 @@ async function buscarHistorico() {
 
 .veiculos__status {
   color: var(--text-secondary);
+}
+
+.veiculos__erro {
+  color: var(--danger);
+  margin-bottom: 1rem;
 }
 
 .veiculos__tabela {

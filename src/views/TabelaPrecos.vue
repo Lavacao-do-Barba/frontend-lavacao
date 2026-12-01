@@ -2,9 +2,9 @@
 import { ref, computed, onMounted } from 'vue'
 import api from '../services/api'
 import { useConfirm } from '../composables/useConfirm'
+import { buscarTodos } from '../services/buscarTodos'
 
 const { confirmar } = useConfirm()
-
 const precos = ref([])
 const carregando = ref(true)
 const erro = ref('')
@@ -29,21 +29,8 @@ const precosFiltrados = computed(() => {
   return precos.value.filter(p => normalizar(p.categoria_caminhao).includes(termo))
 })
 
-// A API usa total_pages, não next, para indicar as páginas restantes.
 async function carregarPrecos() {
-  let pagina = 1
-  let todos = []
-  while (true) {
-    const res = await api.get('/api/tabela-precos/', { params: { page: pagina } })
-    if (Array.isArray(res.data)) {
-      todos = res.data
-      break
-    }
-    todos = todos.concat(res.data.results || [])
-    if (pagina >= Number(res.data.total_pages || 1)) break
-    pagina++
-  }
-  precos.value = todos
+  precos.value = await buscarTodos('/api/tabela-precos/')
 }
 
 async function salvarPreco() {
